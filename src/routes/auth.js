@@ -18,15 +18,24 @@ router.post('/google', requireAuth, async (req, res, next) => {
 
     const provider = firebase?.sign_in_provider || 'google.com';
 
-    let user = await User.findOne({ firebaseUid: uid });
+    const normalizedEmail = email.toLowerCase();
+    const userFields = {
+      firebaseUid: uid,
+      email: normalizedEmail,
+      name: name || email.split('@')[0],
+      photoURL: picture || '',
+      provider,
+      emailVerified: Boolean(emailVerified),
+      lastLoginAt: new Date(),
+    };
 
-    if (!user) {
-      user = await User.findOne({ email: email.toLowerCase() });
-    }
+    let user = await User.findOne({
+      $or: [{ firebaseUid: uid }, { email: normalizedEmail }],
+    });
 
     if (user) {
       user.firebaseUid = uid;
-      user.email = email.toLowerCase();
+      user.email = normalizedEmail;
       user.name = name || user.name || email.split('@')[0];
       user.photoURL = picture || user.photoURL || '';
       user.provider = provider;
@@ -34,15 +43,30 @@ router.post('/google', requireAuth, async (req, res, next) => {
       user.lastLoginAt = new Date();
       await user.save();
     } else {
-      user = await User.create({
-        firebaseUid: uid,
-        email: email.toLowerCase(),
-        name: name || email.split('@')[0],
-        photoURL: picture || '',
-        provider,
-        emailVerified: Boolean(emailVerified),
-        lastLoginAt: new Date(),
-      });
+      try {
+        user = await User.create(userFields);
+      } catch (createErr) {
+        // Recover cleanly if two concurrent sign-in requests race to create the same user
+        if (createErr && createErr.code === 11000) {
+          user = await User.findOne({
+            $or: [{ firebaseUid: uid }, { email: normalizedEmail }],
+          });
+          if (user) {
+            user.firebaseUid = uid;
+            user.email = normalizedEmail;
+            user.name = name || user.name || email.split('@')[0];
+            user.photoURL = picture || user.photoURL || '';
+            user.provider = provider;
+            user.emailVerified = Boolean(emailVerified);
+            user.lastLoginAt = new Date();
+            await user.save();
+          } else {
+            throw createErr;
+          }
+        } else {
+          throw createErr;
+        }
+      }
     }
 
     // Link any organizations where the owner already granted access to this verified Gmail

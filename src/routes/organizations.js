@@ -851,10 +851,10 @@ router.delete('/:id/members/:email', async (req, res, next) => {
       organizationId: org._id,
       actorEmail: user.email,
       actorName: user.name,
-      action: 'TRANSFER_OWNERSHIP',
+      action: 'REMOVE_MEMBER',
       module: 'organization',
-      target: targetMember.email,
-      details: `Previous owner role set to ${previousOwnerRole}`,
+      target: target.email,
+      details: `Removed from ${org.name}`,
     });
 
     return res.status(200).json({

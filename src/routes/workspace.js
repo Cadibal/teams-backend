@@ -136,23 +136,8 @@ function buildEffectiveContext(org, roles, user, positions = [], matrixPerms = n
     set.add('settings');
     sidebarPermissions = Role.ALL_SIDEBAR_KEYS.filter((k) => set.has(k));
   } else {
-    sidebarPermissions = [
-      'dashboard',
-      'company_tree',
-      'hrm',
-      'erp',
-      'recruitment',
-      'leaves',
-      'chat',
-      'schedule',
-      'meetings',
-      'tasks',
-      'projects',
-      'reports',
-      'attendance',
-      'team',
-      'settings',
-    ];
+    // Newly joined users with no custom role assigned only see Dashboard & Settings
+    sidebarPermissions = ['dashboard', 'settings'];
   }
 
   // Enforce Permission Matrix visibility on non-owner/admin members
