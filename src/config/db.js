@@ -1,7 +1,26 @@
+const fs = require('fs');
 const mongoose = require('mongoose');
 
+function resolveMongoUri() {
+  if (process.env.MONGODB_URI) {
+    return process.env.MONGODB_URI.trim();
+  }
+
+  // Fallback for Render Secret File mount (e.g. /etc/secrets/MONGODB_URI)
+  const secretPaths = ['/etc/secrets/MONGODB_URI', 'MONGODB_URI'];
+  for (const filePath of secretPaths) {
+    if (fs.existsSync(filePath)) {
+      const raw = fs.readFileSync(filePath, 'utf8').trim();
+      const cleaned = raw.replace(/^MONGODB_URI\s*=\s*/, '').trim();
+      if (cleaned) return cleaned;
+    }
+  }
+
+  return '';
+}
+
 async function connectDB() {
-  const mongoUri = process.env.MONGODB_URI;
+  const mongoUri = resolveMongoUri();
 
   if (!mongoUri) {
     throw new Error('MONGODB_URI is missing. Check atlas-credentials-cadibal.env.');
